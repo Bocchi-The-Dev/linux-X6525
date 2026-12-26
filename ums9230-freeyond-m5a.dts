@@ -76,6 +76,12 @@
 		};
 	};
 
+	speaker_amp: speaker-amp {
+		compatible = "simple-audio-amplifier";
+		sound-name-prefix = "Speaker Amp";
+		enable-gpios = <&ap_gpio 156 GPIO_ACTIVE_HIGH>;
+	};
+
 	gpio-keys {
 		compatible = "gpio-keys";
 
@@ -186,4 +192,48 @@
 	vddwifipa-supply = <&vddwifipa>;
 	dcxo1v8-supply = <&vddsim2>;
 	status = "okay";
+};
+
+&sc2730_codec {
+	status = "okay";
+};
+
+&sound {
+	model = "freeyond-m5a";
+	widgets =
+		"Headphone", "Headphones",
+		"Speaker", "Speaker";
+	pin-switches = "Speaker";
+	audio-routing =
+		"Headphones", "HPL_OUT",
+		"Headphones", "HPR_OUT",
+		"Speaker Amp INL", "HPL_OUT",
+		"Speaker Amp INR", "HPL_OUT",
+		"Speaker", "Speaker Amp OUTL",
+		"Speaker", "Speaker Amp OUTR";
+	aux-devs = <&speaker_amp>;
+
+	status = "okay";
+
+	iis0-dai-link {
+		link-name = "IIS0";
+		dai-format = "i2s";
+		frame-inversion;
+		sprd,fixed-fmt = <24>;
+
+		codec {
+			sound-dai = <&dig_codec 0>, <&sc2730_codec 0>;
+		};
+	};
+
+	iis1-dai-link {
+		link-name = "IIS1";
+		dai-format = "i2s";
+		frame-inversion;
+		sprd,fixed-fmt = <24>;
+
+		codec {
+			sound-dai = <&dig_codec 1>, <&sc2730_codec 1>;
+		};
+	};
 };

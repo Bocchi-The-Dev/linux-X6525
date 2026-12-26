@@ -41,6 +41,8 @@ else
 	dpkg-deb -x busybox.deb busybox-arm64
 	cp "$(find busybox-arm64 -type f -name busybox)" m5a/busybox
 fi
+(cd $top && find ucm -type d | sed 's|.*|dir /& 755 0 0|'; find ucm -type f | sed 's|.*|file /& m5a/& 644 0 0|') >>initramfs.list
+cp -r $top/ucm m5a/
 export ARCH=arm64
 make -s defconfig
 sed -i '/^CONFIG_ARCH_[A-Z0-9_]*=y/{/ARCH_SPRD/!{/^CONFIG_ARCH_\(ACTIONS\|AIROHA\|SUNXI\|ALPINE\|APPLE\|ARTPEC\|AXIADO\|BCM\|BERLIN\|BLAIZE\|BST\|CIX\|EXYNOS\|SPARX5\|K3\|LG1K\|HISI\|KEEMBAY\|MEDIATEK\|MESON\|MICROCHIP\|MMP\|MVEBU\|NXP\|LAYERSCAPE\|MXC\|S32\|MA35\|NPCM\|PENSANDO\|QCOM\|REALTEK\|RENESAS\|ROCKCHIP\|SEATTLE\|INTEL_SOCFPGA\|SOPHGO\|STM32\|SYNQUACER\|TEGRA\|TESLA_FSD\|TI\|THUNDER\|THUNDER2\|UNIPHIER\|VEXPRESS\|VISCONTI\|XGENE\|ZYNQMP\)[A-Z0-9_]*=y/s/^\(.*\)=y/# \1 is not set/}}' .config
