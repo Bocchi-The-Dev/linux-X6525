@@ -1,6 +1,5 @@
 name: Build mainline M5A
 on:
-  push:
   workflow_dispatch:
 permissions:
   contents: write
@@ -15,13 +14,16 @@ jobs:
           export DEBIAN_FRONTEND=noninteractive
           $S apt-get update
           $S apt-get install -y build-essential git curl flex bison bc libssl-dev libelf-dev xxd xz-utils mkbootimg cpio
-          command -v gh || $S apt-get install -y gh
           if [ "$(uname -m)" = aarch64 ]; then
             $S apt-get install -y busybox-static
           else
             $S apt-get install -y gcc-aarch64-linux-gnu
           fi
       - run: ./build.sh
-      - env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release create mainline-m5a-${{ github.run_number }} out/* --target ${{ github.sha }} --title "mainline M5A ${{ github.run_number }}" --notes "Flash to boot only. Back up the current boot first."
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: mainline-m5a-${{ github.run_number }}
+          name: mainline M5A ${{ github.run_number }}
+          body: Flash to boot only. Back up the current boot first.
+          files: out/*
+          fail_on_unmatched_files: true
