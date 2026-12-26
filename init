@@ -7,7 +7,6 @@ mount -t sysfs sys /sys
 mount -t configfs cfg /sys/kernel/config
 mount -t pstore pstore /sys/fs/pstore
 
-[ -e /dev/watchdog ] && watchdog -t 5 /dev/watchdog
 
 g=/sys/kernel/config/usb_gadget/g1
 mkdir -p $g/strings/0x409 $g/configs/c.1 $g/functions/acm.0

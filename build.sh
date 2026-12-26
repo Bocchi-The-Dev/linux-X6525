@@ -13,6 +13,8 @@ cp $top/ums9230-freeyond-m5a.dts arch/arm64/boot/dts/sprd/
 echo 'dtb-$(CONFIG_ARCH_SPRD) += ums9230-freeyond-m5a.dtb' >> arch/arm64/boot/dts/sprd/Makefile
 cp $top/m5a_handoff.c arch/arm64/kernel/
 echo 'obj-y += m5a_handoff.o' >> arch/arm64/kernel/Makefile
+cp $top/m5a_wdt.c arch/arm64/kernel/
+echo 'obj-y += m5a_wdt.o' >> arch/arm64/kernel/Makefile
 sed -i '/^static void __init setup_machine_fdt(phys_addr_t dt_phys)/i void __init m5a_handoff(void *lk, int capacity);\n' arch/arm64/kernel/setup.c
 sed -i 's/^\(\s*\)if (!early_init_dt_scan(dt_virt, dt_phys)) {/\1if (dt_virt)\n\1\tm5a_handoff(dt_virt, size);\n\n&/' arch/arm64/kernel/setup.c
 grep -q 'm5a_handoff(dt_virt, size)' arch/arm64/kernel/setup.c
