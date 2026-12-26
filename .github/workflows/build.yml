@@ -14,7 +14,7 @@ jobs:
           [ "$(id -u)" = 0 ] || S="sudo -E"
           export DEBIAN_FRONTEND=noninteractive
           $S apt-get update
-          $S apt-get install -y build-essential git curl flex bison bc libssl-dev libelf-dev xxd xz-utils mkbootimg
+          $S apt-get install -y build-essential git curl flex bison bc libssl-dev libelf-dev xxd xz-utils mkbootimg cpio
           command -v gh || $S apt-get install -y gh
           if [ "$(uname -m)" = aarch64 ]; then
             $S apt-get install -y busybox-static
