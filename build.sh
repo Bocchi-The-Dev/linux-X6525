@@ -19,7 +19,18 @@ grep -q 'm5a_handoff(dt_virt, size)' arch/arm64/kernel/setup.c
 cp $top/initramfs.list .
 mkdir -p m5a
 cp $top/init m5a/
-cp /bin/busybox m5a/busybox
+if [ "$(uname -m)" = aarch64 ]; then
+	cp /bin/busybox m5a/busybox
+else
+	export CROSS_COMPILE=aarch64-linux-gnu-
+	. /etc/os-release
+	ports=http://ports.ubuntu.com/ubuntu-ports
+	deb=$(curl -fsSL $ports/dists/$VERSION_CODENAME/main/binary-arm64/Packages.xz | xz -dc |
+		awk '$1=="Package:"{p=$2} p=="busybox-static" && $1=="Filename:"{print $2}')
+	curl -fsSL -o busybox.deb $ports/$deb
+	dpkg-deb -x busybox.deb busybox-arm64
+	cp "$(find busybox-arm64 -type f -name busybox)" m5a/busybox
+fi
 export ARCH=arm64
 make -s defconfig
 sed -i '/^CONFIG_ARCH_[A-Z0-9_]*=y/{/ARCH_SPRD/!{/^CONFIG_ARCH_\(ACTIONS\|AIROHA\|SUNXI\|ALPINE\|APPLE\|ARTPEC\|AXIADO\|BCM\|BERLIN\|BLAIZE\|BST\|CIX\|EXYNOS\|SPARX5\|K3\|LG1K\|HISI\|KEEMBAY\|MEDIATEK\|MESON\|MICROCHIP\|MMP\|MVEBU\|NXP\|LAYERSCAPE\|MXC\|S32\|MA35\|NPCM\|PENSANDO\|QCOM\|REALTEK\|RENESAS\|ROCKCHIP\|SEATTLE\|INTEL_SOCFPGA\|SOPHGO\|STM32\|SYNQUACER\|TEGRA\|TESLA_FSD\|TI\|THUNDER\|THUNDER2\|UNIPHIER\|VEXPRESS\|VISCONTI\|XGENE\|ZYNQMP\)[A-Z0-9_]*=y/s/^\(.*\)=y/# \1 is not set/}}' .config
@@ -34,6 +45,8 @@ make -s sprd/ums9230-freeyond-m5a.dtb
  echo '};') > arch/arm64/kernel/m5a_dtb.h
 make -s -j$(nproc) Image
 mkdir -p $top/out
-mkbootimg --header_version 4 --kernel arch/arm64/boot/Image -o $top/out/boot-mainline-m5a.img
+mkdir -p m5a/py/gki
+echo 'generate_gki_certificate = None' > m5a/py/gki/generate_gki_certificate.py
+PYTHONPATH=m5a/py mkbootimg --header_version 4 --kernel arch/arm64/boot/Image -o $top/out/boot-mainline-m5a.img
 cp arch/arm64/boot/dts/sprd/ums9230-freeyond-m5a.dtb .config System.map $top/out/
 ls -l $top/out
