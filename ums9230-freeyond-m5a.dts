@@ -178,3 +178,12 @@
 	assigned-clock-rates = <0>, <650000000>;
 	status = "okay";
 };
+
+&wcn {
+	enable-gpios = <&ap_gpio 118 GPIO_ACTIVE_HIGH>;
+	reset-gpios = <&ap_gpio 117 GPIO_ACTIVE_LOW>;
+	vdd-supply = <&vddwcn>;
+	vddwifipa-supply = <&vddwifipa>;
+	dcxo1v8-supply = <&vddsim2>;
+	status = "okay";
+};

@@ -16,6 +16,9 @@ if [ -n "$part" ]; then
 	part=${part%/uevent}
 	mkdir -p /newroot
 	if mount -t ext4 /dev/${part##*/} /newroot && [ -e /newroot/sbin/init ]; then
+		if [ -d /newroot/etc/NetworkManager/conf.d ]; then
+			printf '[connection]\nwifi.powersave=2\nwifi.cloned-mac-address=permanent\n\n[device]\nwifi.scan-rand-mac-address=no\n' >/newroot/etc/NetworkManager/conf.d/90-m5a-wifi.conf
+		fi
 		mount --move /dev /newroot/dev
 		exec switch_root /newroot /sbin/init
 	fi

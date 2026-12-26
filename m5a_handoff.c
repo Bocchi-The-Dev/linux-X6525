@@ -41,6 +41,29 @@ static void __init m5a_copy_reserved(const void *lk, void *fdt)
 	}
 }
 
+static void __init m5a_set_mac(const void *lk, void *fdt)
+{
+	int src = fdt_path_offset(lk, "/chosen");
+	int dst = fdt_path_offset(fdt, "/chosen");
+	const char *args, *p;
+	u64 hash = 0xcbf29ce484222325ULL;
+	u8 mac[6];
+	int i;
+
+	if (src < 0 || dst < 0)
+		return;
+	args = fdt_getprop(lk, src, "bootargs", NULL);
+	p = args ? strstr(args, "androidboot.serialno=") : NULL;
+	if (!p)
+		return;
+	for (p = strchr(p, '=') + 1; *p && *p != ' '; p++)
+		hash = (hash ^ (u8)*p) * 0x100000001b3ULL;
+	mac[0] = 0x02;
+	for (i = 1; i < 6; i++)
+		mac[i] = hash >> (i * 8);
+	fdt_setprop(fdt, dst, "m5a,mac", mac, sizeof(mac));
+}
+
 void __init m5a_handoff(void *lk, int capacity)
 {
 	void *fdt = m5a_work;
@@ -62,6 +85,7 @@ void __init m5a_handoff(void *lk, int capacity)
 		return;
 
 	m5a_copy_reserved(lk, fdt);
+	m5a_set_mac(lk, fdt);
 
 	n = fdt_num_mem_rsv(lk);
 	for (i = 0; i < n; i++)

@@ -1,0 +1,25 @@
+diff --git a/drivers/net/wireless/unisoc/main.c b/drivers/net/wireless/unisoc/main.c
+index 378692bb2..2bd13a73d 100644
+--- a/drivers/net/wireless/unisoc/main.c
++++ b/drivers/net/wireless/unisoc/main.c
+@@ -3,6 +3,8 @@
+  * Copyright (C) 2025 Otto Pflüger
+  */
+ 
++#include <linux/etherdevice.h>
++#include <linux/of.h>
+ #include <linux/firmware.h>
+ #include <linux/rtnetlink.h>
+ 
+@@ -416,6 +418,11 @@ void *sc23xx_alloc_device(struct device *dev, size_t size,
+ 	sdev->wiphy = wiphy;
+ 	sdev->bus_ops = bus_ops;
+ 	device_get_mac_address(dev, sdev->mac_addr);
++	if (!is_valid_ether_addr(sdev->mac_addr))
++		of_property_read_u8_array(of_chosen, "m5a,mac", sdev->mac_addr,
++					  ETH_ALEN);
++	if (!is_valid_ether_addr(sdev->mac_addr))
++		eth_random_addr(sdev->mac_addr);
+ 
+ 	sdev->evt_wq = alloc_ordered_workqueue("%s-events", 0,
+ 					       wiphy_name(wiphy));
