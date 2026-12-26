@@ -10,14 +10,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
+          S=""
+          [ "$(id -u)" = 0 ] || S="sudo -E"
           export DEBIAN_FRONTEND=noninteractive
-          apt-get update
-          apt-get install -y build-essential git curl flex bison bc libssl-dev libelf-dev xxd xz-utils mkbootimg
-          command -v gh || apt-get install -y gh
+          $S apt-get update
+          $S apt-get install -y build-essential git curl flex bison bc libssl-dev libelf-dev xxd xz-utils mkbootimg
+          command -v gh || $S apt-get install -y gh
           if [ "$(uname -m)" = aarch64 ]; then
-            apt-get install -y busybox-static
+            $S apt-get install -y busybox-static
           else
-            apt-get install -y gcc-aarch64-linux-gnu
+            $S apt-get install -y gcc-aarch64-linux-gnu
           fi
       - run: ./build.sh
       - uses: actions/upload-artifact@v4
