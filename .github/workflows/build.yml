@@ -1,0 +1,22 @@
+name: Build mainline M5A
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential flex bison bc libssl-dev libelf-dev xxd busybox-static mkbootimg
+      - run: ./build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mainline-m5a
+          path: out/
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create mainline-m5a-${{ github.run_number }} out/boot-mainline-m5a.img --title "mainline M5A ${{ github.run_number }}" --notes "Flash to boot only. Back up the current boot first."

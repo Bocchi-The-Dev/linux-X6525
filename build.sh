@@ -1,0 +1,39 @@
+#!/bin/sh
+set -e
+BASE=4a5b97b821b846f9a25a99a4fdcb3040fd910965
+top=$PWD
+if [ ! -d linux ]; then
+	git init -q linux
+	git -C linux fetch -q --depth 1 https://github.com/external-mirrors/ums9230-mainline-linux $BASE
+	git -C linux checkout -q FETCH_HEAD
+fi
+cd linux
+git checkout -q .
+cp $top/ums9230-freeyond-m5a.dts arch/arm64/boot/dts/sprd/
+echo 'dtb-$(CONFIG_ARCH_SPRD) += ums9230-freeyond-m5a.dtb' >> arch/arm64/boot/dts/sprd/Makefile
+cp $top/m5a_handoff.c arch/arm64/kernel/
+echo 'obj-y += m5a_handoff.o' >> arch/arm64/kernel/Makefile
+sed -i '/^static void __init setup_machine_fdt(phys_addr_t dt_phys)/i void __init m5a_handoff(void *lk, int capacity);\n' arch/arm64/kernel/setup.c
+sed -i 's/^\(\s*\)if (!early_init_dt_scan(dt_virt, dt_phys)) {/\1if (dt_virt)\n\1\tm5a_handoff(dt_virt, size);\n\n&/' arch/arm64/kernel/setup.c
+grep -q 'm5a_handoff(dt_virt, size)' arch/arm64/kernel/setup.c
+cp $top/initramfs.list .
+mkdir -p m5a
+cp $top/init m5a/
+cp /bin/busybox m5a/busybox
+export ARCH=arm64
+make -s defconfig
+sed -i '/^CONFIG_ARCH_[A-Z0-9_]*=y/{/ARCH_SPRD/!{/^CONFIG_ARCH_\(ACTIONS\|AIROHA\|SUNXI\|ALPINE\|APPLE\|ARTPEC\|AXIADO\|BCM\|BERLIN\|BLAIZE\|BST\|CIX\|EXYNOS\|SPARX5\|K3\|LG1K\|HISI\|KEEMBAY\|MEDIATEK\|MESON\|MICROCHIP\|MMP\|MVEBU\|NXP\|LAYERSCAPE\|MXC\|S32\|MA35\|NPCM\|PENSANDO\|QCOM\|REALTEK\|RENESAS\|ROCKCHIP\|SEATTLE\|INTEL_SOCFPGA\|SOPHGO\|STM32\|SYNQUACER\|TEGRA\|TESLA_FSD\|TI\|THUNDER\|THUNDER2\|UNIPHIER\|VEXPRESS\|VISCONTI\|XGENE\|ZYNQMP\)[A-Z0-9_]*=y/s/^\(.*\)=y/# \1 is not set/}}' .config
+cat $top/m5a.config >> .config
+make -s olddefconfig
+for c in ARCH_SPRD SPRD_UMS9230_CLK SCSI_UFS_SPRD USB_MUSB_SPRD USB_CONFIGFS_ACM FB_SIMPLE FRAMEBUFFER_CONSOLE REGULATOR_SC2730 INITRAMFS_FORCE CMDLINE_FORCE; do
+	grep -q "^CONFIG_$c=y" .config || { echo "missing $c"; exit 1; }
+done
+make -s sprd/ums9230-freeyond-m5a.dtb
+(echo 'static const u8 m5a_dtb[] __initconst __aligned(8) = {'
+ xxd -i < arch/arm64/boot/dts/sprd/ums9230-freeyond-m5a.dtb
+ echo '};') > arch/arm64/kernel/m5a_dtb.h
+make -s -j$(nproc) Image
+mkdir -p $top/out
+mkbootimg --header_version 4 --kernel arch/arm64/boot/Image -o $top/out/boot-mainline-m5a.img
+cp arch/arm64/boot/dts/sprd/ums9230-freeyond-m5a.dtb .config System.map $top/out/
+ls -l $top/out
