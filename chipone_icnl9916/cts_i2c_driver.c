@@ -262,17 +262,8 @@ static int cts_driver_probe(struct spi_device *client)
 #endif
 {
 	struct chipone_ts_data *cts_data = NULL;
-	char lcd_name[128];
 	int ret = 0;
 
-	if (cts_get_bootarg_lcd_name(lcd_name, sizeof(lcd_name)) == 0) {
-		if (!cts_is_icnl9916_panel(lcd_name))
-			return -ENODEV;
-		cts_info("Matched FreeYond M5A panel: %s", lcd_name);
-	} else {
-		/* No lcd_name in bootargs: refuse probe on non-ICNL9916 devices */
-		return -ENODEV;
-	}
 
 #ifdef CONFIG_CTS_I2C_HOST
 	cts_info("Probe i2c client: name='%s' addr=0x%02x flags=0x%02x irq=%d",
