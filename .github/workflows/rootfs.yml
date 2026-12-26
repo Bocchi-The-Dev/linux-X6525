@@ -1,0 +1,23 @@
+name: Debian KDE rootfs
+on:
+  push:
+    paths: [rootfs.sh, .github/workflows/rootfs.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  rootfs:
+    runs-on: namespace-profile-kyros
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          S=""
+          [ "$(id -u)" = 0 ] || S="sudo -E"
+          $S apt-get update
+          $S apt-get install -y mmdebstrap debian-archive-keyring e2fsprogs xz-utils
+          [ "$(uname -m)" = aarch64 ] || $S apt-get install -y qemu-user-static binfmt-support
+          command -v gh || $S apt-get install -y gh
+          $S ./rootfs.sh
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create rootfs-${{ github.run_number }} rootfs.img.xz --target ${{ github.sha }} --title "Debian KDE rootfs ${{ github.run_number }}" --notes "Write to the linux partition. User m5a, password 1234."
