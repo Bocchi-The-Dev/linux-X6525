@@ -15,7 +15,7 @@ jobs:
           [ "$(id -u)" = 0 ] || S="sudo -E"
           $S apt-get update
           $S apt-get install -y mmdebstrap debian-archive-keyring e2fsprogs xz-utils
-          [ "$(uname -m)" = aarch64 ] || $S apt-get install -y qemu-user-static binfmt-support
+          [ "$(uname -m)" = aarch64 ] || $S apt-get install -y qemu-user-static
           command -v gh || $S apt-get install -y gh
           $S ./rootfs.sh
       - env:
