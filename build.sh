@@ -14,6 +14,8 @@ echo 'dtb-$(CONFIG_ARCH_SPRD) += ums9230-freeyond-m5a.dtb' >> arch/arm64/boot/dt
 cp $top/m5a_handoff.c arch/arm64/kernel/
 echo 'obj-y += m5a_handoff.o' >> arch/arm64/kernel/Makefile
 cp $top/m5a_wdt.c arch/arm64/kernel/
+cp $top/panel-m5a-icnl9916.c drivers/gpu/drm/panel/
+echo 'obj-y += panel-m5a-icnl9916.o' >> drivers/gpu/drm/panel/Makefile
 echo 'obj-y += m5a_wdt.o' >> arch/arm64/kernel/Makefile
 cp -r $top/chipone_icnl9916 drivers/input/touchscreen/
 echo 'obj-$(CONFIG_TOUCHSCREEN_CHIPONE_ICNL9916) += chipone_icnl9916/' >> drivers/input/touchscreen/Makefile
@@ -41,7 +43,7 @@ make -s defconfig
 sed -i '/^CONFIG_ARCH_[A-Z0-9_]*=y/{/ARCH_SPRD/!{/^CONFIG_ARCH_\(ACTIONS\|AIROHA\|SUNXI\|ALPINE\|APPLE\|ARTPEC\|AXIADO\|BCM\|BERLIN\|BLAIZE\|BST\|CIX\|EXYNOS\|SPARX5\|K3\|LG1K\|HISI\|KEEMBAY\|MEDIATEK\|MESON\|MICROCHIP\|MMP\|MVEBU\|NXP\|LAYERSCAPE\|MXC\|S32\|MA35\|NPCM\|PENSANDO\|QCOM\|REALTEK\|RENESAS\|ROCKCHIP\|SEATTLE\|INTEL_SOCFPGA\|SOPHGO\|STM32\|SYNQUACER\|TEGRA\|TESLA_FSD\|TI\|THUNDER\|THUNDER2\|UNIPHIER\|VEXPRESS\|VISCONTI\|XGENE\|ZYNQMP\)[A-Z0-9_]*=y/s/^\(.*\)=y/# \1 is not set/}}' .config
 cat $top/m5a.config >> .config
 make -s olddefconfig
-for c in ARCH_SPRD SPRD_UMS9230_CLK SCSI_UFS_SPRD USB_MUSB_SPRD USB_CONFIGFS_ACM DRM_SIMPLEDRM FRAMEBUFFER_CONSOLE REGULATOR_SC2730 INITRAMFS_FORCE CMDLINE_FORCE; do
+for c in ARCH_SPRD SPRD_UMS9230_CLK SCSI_UFS_SPRD USB_MUSB_SPRD USB_CONFIGFS_ACM DRM_SIMPLEDRM FRAMEBUFFER_CONSOLE REGULATOR_SC2730 DRM_SPRD DRM_PANFROST SPRD_IOMMU BACKLIGHT_PWM INITRAMFS_FORCE CMDLINE_FORCE; do
 	grep -q "^CONFIG_$c=y" .config || { echo "missing $c"; exit 1; }
 done
 make -s sprd/ums9230-freeyond-m5a.dtb
