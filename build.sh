@@ -15,6 +15,9 @@ cp $top/m5a_handoff.c arch/arm64/kernel/
 echo 'obj-y += m5a_handoff.o' >> arch/arm64/kernel/Makefile
 cp $top/m5a_wdt.c arch/arm64/kernel/
 echo 'obj-y += m5a_wdt.o' >> arch/arm64/kernel/Makefile
+cp -r $top/chipone_icnl9916 drivers/input/touchscreen/
+echo 'obj-$(CONFIG_TOUCHSCREEN_CHIPONE_ICNL9916) += chipone_icnl9916/' >> drivers/input/touchscreen/Makefile
+sed -i 's|^endif$|source "drivers/input/touchscreen/chipone_icnl9916/Kconfig"\nendif|' drivers/input/touchscreen/Kconfig
 sed -i '/^static void __init setup_machine_fdt(phys_addr_t dt_phys)/i void __init m5a_handoff(void *lk, int capacity);\n' arch/arm64/kernel/setup.c
 sed -i 's/^\(\s*\)if (!early_init_dt_scan(dt_virt, dt_phys)) {/\1if (dt_virt)\n\1\tm5a_handoff(dt_virt, size);\n\n&/' arch/arm64/kernel/setup.c
 grep -q 'm5a_handoff(dt_virt, size)' arch/arm64/kernel/setup.c
