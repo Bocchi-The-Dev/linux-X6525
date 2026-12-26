@@ -48,5 +48,6 @@ mkdir -p $top/out
 mkdir -p m5a/py/gki
 echo 'generate_gki_certificate = None' > m5a/py/gki/generate_gki_certificate.py
 PYTHONPATH=m5a/py mkbootimg --header_version 4 --kernel arch/arm64/boot/Image -o $top/out/boot-mainline-m5a.img
-cp arch/arm64/boot/dts/sprd/ums9230-freeyond-m5a.dtb .config System.map $top/out/
+cp arch/arm64/boot/dts/sprd/ums9230-freeyond-m5a.dtb System.map $top/out/
+cp .config $top/out/config
 ls -l $top/out
