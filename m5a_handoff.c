@@ -11,12 +11,35 @@ void __init m5a_handoff(void *lk, int capacity);
 
 static u8 m5a_work[SZ_128K] __initdata __aligned(8);
 
+#define M5A_WIFI_DMA_BASE	0x87500000ULL
+#define M5A_WIFI_DMA_END	0x87600000ULL
+
+static void __init m5a_reserve(void *fdt, u64 base, u64 end)
+{
+	int dst = fdt_path_offset(fdt, "/reserved-memory");
+	fdt64_t reg[2];
+	char name[32];
+	int sub;
+
+	if (dst < 0 || base >= end)
+		return;
+	snprintf(name, sizeof(name), "lk@%llx", base);
+	sub = fdt_add_subnode(fdt, dst, name);
+	if (sub < 0)
+		return;
+	reg[0] = cpu_to_fdt64(base);
+	reg[1] = cpu_to_fdt64(end - base);
+	fdt_setprop(fdt, sub, "reg", reg, sizeof(reg));
+	sub = fdt_subnode_offset(fdt, fdt_path_offset(fdt, "/reserved-memory"), name);
+	fdt_setprop_empty(fdt, sub, "no-map");
+}
+
 static void __init m5a_copy_reserved(const void *lk, void *fdt)
 {
 	int parent = fdt_path_offset(lk, "/reserved-memory");
-	int node, len, i, dst, sub;
+	int node, len, i;
 	const fdt32_t *reg;
-	char name[32];
+	u64 base, end;
 
 	if (parent < 0)
 		return;
@@ -26,17 +49,10 @@ static void __init m5a_copy_reserved(const void *lk, void *fdt)
 		if (!reg || fdt_getprop(lk, node, "reusable", NULL))
 			continue;
 		for (i = 0; i + 4 <= len / 4; i += 4) {
-			dst = fdt_path_offset(fdt, "/reserved-memory");
-			if (dst < 0)
-				return;
-			snprintf(name, sizeof(name), "lk@%x%08x",
-				 fdt32_to_cpu(reg[i]), fdt32_to_cpu(reg[i + 1]));
-			sub = fdt_add_subnode(fdt, dst, name);
-			if (sub < 0)
-				continue;
-			fdt_setprop(fdt, sub, "reg", &reg[i], 16);
-			sub = fdt_subnode_offset(fdt, fdt_path_offset(fdt, "/reserved-memory"), name);
-			fdt_setprop_empty(fdt, sub, "no-map");
+			base = (u64)fdt32_to_cpu(reg[i]) << 32 | fdt32_to_cpu(reg[i + 1]);
+			end = base + ((u64)fdt32_to_cpu(reg[i + 2]) << 32 | fdt32_to_cpu(reg[i + 3]));
+			m5a_reserve(fdt, base, min(end, M5A_WIFI_DMA_BASE));
+			m5a_reserve(fdt, max(base, M5A_WIFI_DMA_END), end);
 		}
 	}
 }
