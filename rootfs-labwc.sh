@@ -134,7 +134,12 @@ run chown -R m5a:m5a /home/m5a
 yes | run pacman -Scc
 rm root/etc/resolv.conf
 ln -s ../run/systemd/resolve/stub-resolv.conf root/etc/resolv.conf
-umount -R root/dev root/proc root/sys root
+# gpg-agent (started by pacman-key) keeps root/dev busy; kill anything left in the chroot
+for p in /proc/[0-9]*; do
+	if [ "$(readlink "$p/root")" = "$(realpath root)" ]; then kill -9 "${p#/proc/}" || true; fi
+done
+sleep 1
+umount -R root
 truncate -s 9G rootfs.img
 mkfs.ext4 -q -L linux -d root rootfs.img
 xz -T0 -3 -c rootfs.img > labwc-rootfs.img.xz
