@@ -64,6 +64,7 @@ mkdir -p m5a/rd/first_stage_ramdisk
 PYTHONPATH=m5a/py mkbootimg --header_version 4 --ramdisk m5a/ramdisk.gz --kernel arch/arm64/boot/Image -o $top/out/boot-mainline-m5a.img
 curl -fsSL -o m5a/avbtool.py https://raw.githubusercontent.com/LineageOS/android_external_avb/5b9967317241775cdf985c9236741ac4243de420/avbtool.py
 python3 m5a/avbtool.py add_hash_footer --image $top/out/boot-mainline-m5a.img --partition_name boot --partition_size 67108864
+xz -T0 -9 -f $top/out/boot-mainline-m5a.img
 cp arch/arm64/boot/dts/sprd/ums9230-freeyond-m5a.dtb System.map $top/out/
 cp .config $top/out/config
 ls -l $top/out
