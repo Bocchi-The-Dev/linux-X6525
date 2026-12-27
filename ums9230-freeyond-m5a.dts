@@ -77,6 +77,9 @@
 		charge-full-design-microamp-hours = <5000000>;
 		constant-charge-voltage-max-microvolt = <4432000>;
 		voltage-min-design-microvolt = <3450000>;
+		constant-charge-current-max-microamp = <1380000>;
+		precharge-current-microamp = <180000>;
+		charge-term-current-microamp = <180000>;
 		factory-internal-resistance-micro-ohms = <100000>;
 		ocv-capacity-celsius = <25>;
 		ocv-capacity-table-0 =
@@ -253,5 +256,20 @@
 &sc2730_fgu {
 	monitored-battery = <&bat>;
 	sprd,calib-resistance-micro-ohms = <4750>;
+	power-supplies = <&charger>;
 	status = "okay";
+};
+
+&i2c5 {
+	status = "okay";
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	charger: charger@6b {
+		compatible = "ti,bq25601";
+		reg = <0x6b>;
+		monitored-battery = <&bat>;
+		input-current-limit-microamp = <1500000>;
+		ti,watchdog-timeout-ms = <0>;
+	};
 };

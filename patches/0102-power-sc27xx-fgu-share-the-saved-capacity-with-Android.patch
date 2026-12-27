@@ -1,0 +1,135 @@
+diff --git a/drivers/power/supply/sc27xx_fuel_gauge.c b/drivers/power/supply/sc27xx_fuel_gauge.c
+index 356868253..ce98b3c9b 100644
+--- a/drivers/power/supply/sc27xx_fuel_gauge.c
++++ b/drivers/power/supply/sc27xx_fuel_gauge.c
+@@ -45,6 +45,9 @@
+ #define SC27XX_FGU_USER_AREA_SET	0xa0
+ #define SC27XX_FGU_USER_AREA_CLEAR	0xa4
+ #define SC27XX_FGU_USER_AREA_STATUS	0xa8
++#define SC27XX_FGU_USER_AREA1_SET	0xc0
++#define SC27XX_FGU_USER_AREA1_CLEAR	0xc4
++#define SC27XX_FGU_TRACKER_FLOOR	165
+ #define SC27XX_FGU_VOLTAGE_BUF		0xd0
+ #define SC27XX_FGU_CURRENT_BUF		0xf0
+ 
+@@ -116,6 +119,7 @@ struct sc27xx_fgu_data {
+ 	int internal_resist;
+ 	int total_cap;
+ 	int init_cap;
++	int saved_cap;
+ 	int alarm_cap;
+ 	int init_clbcnt;
+ 	int max_volt;
+@@ -231,49 +235,43 @@ static int sc27xx_fgu_save_boot_mode(struct sc27xx_fgu_data *data,
+ 				  SC27XX_FGU_MODE_AREA_MASK, 0);
+ }
+ 
+-static int sc27xx_fgu_save_last_cap(struct sc27xx_fgu_data *data, int cap)
++static int sc27xx_fgu_write_area(struct sc27xx_fgu_data *data, int set,
++				 int clear, int cap10)
+ {
++	int val = (cap10 / 10) | ((cap10 % 10) << 8);
+ 	int ret;
+ 
+-	ret = regmap_update_bits(data->regmap,
+-				 data->base + SC27XX_FGU_USER_AREA_CLEAR,
++	ret = regmap_update_bits(data->regmap, data->base + clear,
+ 				 SC27XX_FGU_CAP_AREA_MASK,
+ 				 SC27XX_FGU_CAP_AREA_MASK);
+ 	if (ret)
+ 		return ret;
+-
+-	/*
+-	 * Since the user area registers are put on power always-on region,
+-	 * then these registers changing time will be a little long. Thus
+-	 * here we should delay 200us to wait until values are updated
+-	 * successfully according to the datasheet.
+-	 */
+ 	udelay(200);
+-
+-	ret = regmap_update_bits(data->regmap,
+-				 data->base + SC27XX_FGU_USER_AREA_SET,
+-				 SC27XX_FGU_CAP_AREA_MASK, cap);
++	ret = regmap_update_bits(data->regmap, data->base + set,
++				 SC27XX_FGU_CAP_AREA_MASK, val);
+ 	if (ret)
+ 		return ret;
+-
+-	/*
+-	 * Since the user area registers are put on power always-on region,
+-	 * then these registers changing time will be a little long. Thus
+-	 * here we should delay 200us to wait until values are updated
+-	 * successfully according to the datasheet.
+-	 */
+ 	udelay(200);
+-
+-	/*
+-	 * According to the datasheet, we should set the USER_AREA_CLEAR to 0 to
+-	 * make the user area data available, otherwise we can not save the user
+-	 * area data.
+-	 */
+-	return regmap_update_bits(data->regmap,
+-				  data->base + SC27XX_FGU_USER_AREA_CLEAR,
++	return regmap_update_bits(data->regmap, data->base + clear,
+ 				  SC27XX_FGU_CAP_AREA_MASK, 0);
+ }
+ 
++static int sc27xx_fgu_save_last_cap(struct sc27xx_fgu_data *data, int cap)
++{
++	int cap10 = clamp(cap, 0, 100) * 10;
++	int trk10 = SC27XX_FGU_TRACKER_FLOOR +
++		    cap10 * (1000 - SC27XX_FGU_TRACKER_FLOOR) / 1000;
++	int ret;
++
++	ret = sc27xx_fgu_write_area(data, SC27XX_FGU_USER_AREA_SET,
++				    SC27XX_FGU_USER_AREA_CLEAR, cap10);
++	if (ret)
++		return ret;
++
++	return sc27xx_fgu_write_area(data, SC27XX_FGU_USER_AREA1_SET,
++				     SC27XX_FGU_USER_AREA1_CLEAR, trk10);
++}
++
+ static int sc27xx_fgu_read_last_cap(struct sc27xx_fgu_data *data, int *cap)
+ {
+ 	int ret, value;
+@@ -283,7 +281,8 @@ static int sc27xx_fgu_read_last_cap(struct sc27xx_fgu_data *data, int *cap)
+ 	if (ret)
+ 		return ret;
+ 
+-	*cap = value & SC27XX_FGU_CAP_INTEGER_MASK;
++	*cap = (value & SC27XX_FGU_CAP_INTEGER_MASK) +
++	       (((value >> 8) & 0xf) >= 5);
+ 	return 0;
+ }
+ 
+@@ -345,10 +344,8 @@ static int sc27xx_fgu_get_boot_capacity(struct sc27xx_fgu_data *data, int *cap)
+ 		 * the calculated estimate. This is needed because the saved
+ 		 * value may be outdated.
+ 		 */
+-		if (*cap < ocv_cap - 5)
+-			*cap = ocv_cap - 5;
+-		else if (*cap > ocv_cap + 5)
+-			*cap = ocv_cap + 5;
++		if (*cap > 100 || abs(*cap - ocv_cap) > 40)
++			*cap = ocv_cap;
+ 	} else {
+ 		*cap = ocv_cap;
+ 	}
+@@ -651,6 +648,16 @@ static int sc27xx_fgu_get_property(struct power_supply *psy,
+ 		if (ret)
+ 			goto error;
+ 
++		value = clamp(value, 0, 100);
++		if (value != data->saved_cap) {
++			int mv;
++
++			if (value > 20 ||
++			    (!sc27xx_fgu_get_vbat_vol(data, &mv) && mv <= 3600)) {
++				if (!sc27xx_fgu_save_last_cap(data, value))
++					data->saved_cap = value;
++			}
++		}
+ 		val->intval = value;
+ 		break;
+ 
