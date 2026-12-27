@@ -26,10 +26,9 @@ To go back, flash the stock boot image to `boot_a`.
 
 ## What to expect
 
-With no Linux rootfs the initramfs opens a shell over USB serial (`/dev/ttyACM0`
-on the computer). If `userdata` holds an ext4 filesystem with `/sbin/init`, it
-boots that instead. Android's userdata is only probed read-only. The M5A rootfs
-scripts have not been adapted for this phone.
+The initramfs boots the first ext4 filesystem with `/sbin/init` it finds: microSD
+partition 1, then the whole card, then `userdata` (probed read-only). Otherwise it
+opens a shell over USB serial (`/dev/ttyACM0` on the computer).
 
 Cameras, video codec, modem and Trusty are not enabled for boot.img. Touch,
 panel and Wi-Fi/BT firmware are built in, but untested.
