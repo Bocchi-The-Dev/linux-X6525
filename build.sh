@@ -48,7 +48,7 @@ make -s defconfig
 sed -i '/^CONFIG_ARCH_[A-Z0-9_]*=y/{/ARCH_SPRD/!{/^CONFIG_ARCH_\(ACTIONS\|AIROHA\|SUNXI\|ALPINE\|APPLE\|ARTPEC\|AXIADO\|BCM\|BERLIN\|BLAIZE\|BST\|CIX\|EXYNOS\|SPARX5\|K3\|LG1K\|HISI\|KEEMBAY\|MEDIATEK\|MESON\|MICROCHIP\|MMP\|MVEBU\|NXP\|LAYERSCAPE\|MXC\|S32\|MA35\|NPCM\|PENSANDO\|QCOM\|REALTEK\|RENESAS\|ROCKCHIP\|SEATTLE\|INTEL_SOCFPGA\|SOPHGO\|STM32\|SYNQUACER\|TEGRA\|TESLA_FSD\|TI\|THUNDER\|THUNDER2\|UNIPHIER\|VEXPRESS\|VISCONTI\|XGENE\|ZYNQMP\)[A-Z0-9_]*=y/s/^\(.*\)=y/# \1 is not set/}}' .config
 cat $top/m5a.config >> .config
 make -s olddefconfig
-for c in SPRD_AGDSP SPRD_WCN_REMOTEPROC RPMSG_SPRD_SIPC SPRD_MBOX CFG80211 SC23XX_SIPC BT_SPRDSIPC RFKILL ARCH_SPRD SPRD_UMS9230_CLK SCSI_UFS_SPRD USB_MUSB_SPRD USB_CONFIGFS_ACM DRM_SIMPLEDRM FRAMEBUFFER_CONSOLE REGULATOR_SC2730 DRM_SPRD DRM_PANFROST SPRD_IOMMU BACKLIGHT_PWM INITRAMFS_FORCE CMDLINE_FORCE; do
+for c in SPRD_AGDSP SND_SOC_SPRD_UMS9230 SPRD_WCN_REMOTEPROC RPMSG_SPRD_SIPC SPRD_MBOX CFG80211 SC23XX_SIPC BT_SPRDSIPC RFKILL ARCH_SPRD SPRD_UMS9230_CLK SCSI_UFS_SPRD USB_MUSB_SPRD USB_CONFIGFS_ACM DRM_SIMPLEDRM FRAMEBUFFER_CONSOLE REGULATOR_SC2730 DRM_SPRD DRM_PANFROST SPRD_IOMMU BACKLIGHT_PWM INITRAMFS_FORCE CMDLINE_FORCE; do
 	grep -q "^CONFIG_$c=y" .config || { echo "missing $c"; exit 1; }
 done
 make -s sprd/ums9230-freeyond-m5a.dtb
@@ -64,6 +64,7 @@ mkdir -p m5a/rd/first_stage_ramdisk
 PYTHONPATH=m5a/py mkbootimg --header_version 4 --ramdisk m5a/ramdisk.gz --kernel arch/arm64/boot/Image -o $top/out/boot-mainline-m5a.img
 curl -fsSL -o m5a/avbtool.py https://raw.githubusercontent.com/LineageOS/android_external_avb/5b9967317241775cdf985c9236741ac4243de420/avbtool.py
 python3 m5a/avbtool.py add_hash_footer --image $top/out/boot-mainline-m5a.img --partition_name boot --partition_size 67108864
+xz -T0 -9 -f $top/out/boot-mainline-m5a.img
 cp arch/arm64/boot/dts/sprd/ums9230-freeyond-m5a.dtb System.map $top/out/
 cp .config $top/out/config
 ls -l $top/out
