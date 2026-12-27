@@ -1,5 +1,5 @@
 diff --git a/drivers/power/supply/sc27xx_fuel_gauge.c b/drivers/power/supply/sc27xx_fuel_gauge.c
-index 356868253..ce98b3c9b 100644
+index 356868253..26f608715 100644
 --- a/drivers/power/supply/sc27xx_fuel_gauge.c
 +++ b/drivers/power/supply/sc27xx_fuel_gauge.c
 @@ -45,6 +45,9 @@
@@ -12,15 +12,16 @@ index 356868253..ce98b3c9b 100644
  #define SC27XX_FGU_VOLTAGE_BUF		0xd0
  #define SC27XX_FGU_CURRENT_BUF		0xf0
  
-@@ -116,6 +119,7 @@ struct sc27xx_fgu_data {
+@@ -116,6 +119,8 @@ struct sc27xx_fgu_data {
  	int internal_resist;
  	int total_cap;
  	int init_cap;
 +	int saved_cap;
++	bool write_off;
  	int alarm_cap;
  	int init_clbcnt;
  	int max_volt;
-@@ -231,49 +235,43 @@ static int sc27xx_fgu_save_boot_mode(struct sc27xx_fgu_data *data,
+@@ -231,49 +236,53 @@ static int sc27xx_fgu_save_boot_mode(struct sc27xx_fgu_data *data,
  				  SC27XX_FGU_MODE_AREA_MASK, 0);
  }
  
@@ -81,6 +82,16 @@ index 356868253..ce98b3c9b 100644
 +		    cap10 * (1000 - SC27XX_FGU_TRACKER_FLOOR) / 1000;
 +	int ret;
 +
++	if (data->write_off)
++		return 0;
++
++	if (abs(cap - data->saved_cap) > 15) {
++		data->write_off = true;
++		dev_warn(data->dev, "capacity %d is over 15 from %d, not writing\n",
++			 cap, data->saved_cap);
++		return 0;
++	}
++
 +	ret = sc27xx_fgu_write_area(data, SC27XX_FGU_USER_AREA_SET,
 +				    SC27XX_FGU_USER_AREA_CLEAR, cap10);
 +	if (ret)
@@ -93,7 +104,7 @@ index 356868253..ce98b3c9b 100644
  static int sc27xx_fgu_read_last_cap(struct sc27xx_fgu_data *data, int *cap)
  {
  	int ret, value;
-@@ -283,7 +281,8 @@ static int sc27xx_fgu_read_last_cap(struct sc27xx_fgu_data *data, int *cap)
+@@ -283,7 +292,8 @@ static int sc27xx_fgu_read_last_cap(struct sc27xx_fgu_data *data, int *cap)
  	if (ret)
  		return ret;
  
@@ -103,7 +114,7 @@ index 356868253..ce98b3c9b 100644
  	return 0;
  }
  
-@@ -345,10 +344,8 @@ static int sc27xx_fgu_get_boot_capacity(struct sc27xx_fgu_data *data, int *cap)
+@@ -345,12 +355,12 @@ static int sc27xx_fgu_get_boot_capacity(struct sc27xx_fgu_data *data, int *cap)
  		 * the calculated estimate. This is needed because the saved
  		 * value may be outdated.
  		 */
@@ -111,12 +122,16 @@ index 356868253..ce98b3c9b 100644
 -			*cap = ocv_cap - 5;
 -		else if (*cap > ocv_cap + 5)
 -			*cap = ocv_cap + 5;
-+		if (*cap > 100 || abs(*cap - ocv_cap) > 40)
++		data->saved_cap = *cap;
++		if (*cap > 100 || abs(*cap - ocv_cap) > 15)
 +			*cap = ocv_cap;
  	} else {
  		*cap = ocv_cap;
++		data->saved_cap = ocv_cap;
  	}
-@@ -651,6 +648,16 @@ static int sc27xx_fgu_get_property(struct power_supply *psy,
+ 
+ 	ret = sc27xx_fgu_save_last_cap(data, *cap);
+@@ -651,6 +661,16 @@ static int sc27xx_fgu_get_property(struct power_supply *psy,
  		if (ret)
  			goto error;
  
