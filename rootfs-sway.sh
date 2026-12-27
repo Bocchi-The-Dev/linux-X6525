@@ -9,6 +9,7 @@ gpg --verify alarm.sig alarm.tar.gz
 mkdir root
 bsdtar -xpf alarm.tar.gz -C root
 mount --bind root root
+mount --make-private root # else submounts get a hidden copy that survives umount
 for d in dev proc sys; do mount --rbind /$d root/$d; mount --make-rslave root/$d; done
 rm root/etc/resolv.conf
 cp -L /etc/resolv.conf root/etc/resolv.conf
