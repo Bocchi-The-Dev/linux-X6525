@@ -10,7 +10,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential git curl flex bison bc libssl-dev libelf-dev xxd xz-utils mkbootimg cpio busybox-static
+          sudo apt-get install -y build-essential gcc-aarch64-linux-gnu libc6-dev-arm64-cross python3 git curl flex bison bc libssl-dev libelf-dev xxd xz-utils mkbootimg cpio busybox-static
       - run: ./build-x6525.sh
       - uses: softprops/action-gh-release@v2
         with:
