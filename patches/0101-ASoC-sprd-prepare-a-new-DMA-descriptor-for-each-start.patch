@@ -1,0 +1,116 @@
+diff --git a/sound/soc/sprd/sprd-pcm-dma.c b/sound/soc/sprd/sprd-pcm-dma.c
+index 963dcf64d..4055774ca 100644
+--- a/sound/soc/sprd/sprd-pcm-dma.c
++++ b/sound/soc/sprd/sprd-pcm-dma.c
+@@ -3,6 +3,7 @@
+ 
+ #include <linux/dma-mapping.h>
+ #include <linux/dmaengine.h>
++#include <linux/slab.h>
+ #include <linux/dma/sprd-dma.h>
+ #include <linux/kernel.h>
+ #include <linux/module.h>
+@@ -24,6 +25,11 @@ struct sprd_pcm_dma_data {
+ 	dma_addr_t phys;
+ 	void *virt;
+ 	int pre_pointer;
++	struct scatterlist *sg;
++	int sg_num;
++	enum dma_transfer_direction dir;
++	unsigned long flags;
++	struct sprd_dma_linklist link;
+ };
+ 
+ struct sprd_pcm_dma_private {
+@@ -146,6 +152,10 @@ static void sprd_pcm_release_dma_channel(struct snd_pcm_substream *substream)
+ 	for (i = 0; i < SPRD_PCM_CHANNEL_MAX; i++) {
+ 		struct sprd_pcm_dma_data *data = &dma_private->data[i];
+ 
++		kfree(data->sg);
++		data->sg = NULL;
++		data->desc = NULL;
++
+ 		if (data->chan) {
+ 			dma_release_channel(data->chan);
+ 			data->chan = NULL;
+@@ -228,19 +238,22 @@ static int sprd_pcm_hw_params(struct snd_soc_component *component,
+ 	sg_num = totsize / period;
+ 	dma_private->dma_addr_offset = totsize / channels;
+ 
+-	sg = devm_kcalloc(component->dev, sg_num, sizeof(*sg), GFP_KERNEL);
+-	if (!sg) {
+-		ret = -ENOMEM;
+-		goto sg_err;
+-	}
+-
+ 	for (i = 0; i < channels; i++) {
+ 		struct sprd_pcm_dma_data *data = &dma_private->data[i];
+ 		struct dma_chan *chan = data->chan;
+ 		struct dma_slave_config config = { };
+ 		struct sprd_dma_linklist link = { };
+ 		enum dma_transfer_direction dir;
+-		struct scatterlist *sgt = sg;
++		struct scatterlist *sgt;
++
++		kfree(data->sg);
++		data->sg = kcalloc(sg_num, sizeof(*data->sg), GFP_KERNEL);
++		if (!data->sg) {
++			ret = -ENOMEM;
++			goto config_err;
++		}
++		sg = data->sg;
++		sgt = sg;
+ 
+ 		config.src_maxburst = dma_params->fragment_len[i];
+ 		config.src_addr_width = dma_params->datawidth[i];
+@@ -289,6 +302,11 @@ static int sprd_pcm_hw_params(struct snd_soc_component *component,
+ 		data->desc = chan->device->device_prep_slave_sg(chan, sg,
+ 								sg_num, dir,
+ 								flags, &link);
++		data->sg_num = sg_num;
++		data->dir = dir;
++		data->flags = flags;
++		data->link = link;
++
+ 		if (!data->desc) {
+ 			dev_err(component->dev, "failed to prepare slave sg\n");
+ 			ret = -ENOMEM;
+@@ -301,13 +319,9 @@ static int sprd_pcm_hw_params(struct snd_soc_component *component,
+ 		}
+ 	}
+ 
+-	devm_kfree(component->dev, sg);
+-
+ 	return 0;
+ 
+ config_err:
+-	devm_kfree(component->dev, sg);
+-sg_err:
+ 	sprd_pcm_release_dma_channel(substream);
+ 	return ret;
+ }
+@@ -332,10 +346,23 @@ static int sprd_pcm_trigger(struct snd_soc_component *component,
+ 		for (i = 0; i < dma_private->hw_chan; i++) {
+ 			struct sprd_pcm_dma_data *data = &dma_private->data[i];
+ 
+-			if (!data->desc)
++			if (!data->chan || !data->sg)
+ 				continue;
+ 
++			if (!data->desc) {
++				data->desc = data->chan->device->device_prep_slave_sg(data->chan,
++						data->sg, data->sg_num, data->dir,
++						data->flags, &data->link);
++				if (!data->desc)
++					return -ENOMEM;
++				if (!substream->runtime->no_period_wakeup) {
++					data->desc->callback = sprd_pcm_dma_complete;
++					data->desc->callback_param = dma_private;
++				}
++			}
++
+ 			data->cookie = dmaengine_submit(data->desc);
++			data->desc = NULL;
+ 			ret = dma_submit_error(data->cookie);
+ 			if (ret) {
+ 				dev_err(component->dev,
