@@ -24,7 +24,7 @@ run pacman -Syu --noconfirm --needed sudo mesa networkmanager pipewire pipewire-
 	gnome-shell mutter gdm gnome-session gnome-settings-daemon gnome-control-center \
 	nautilus gnome-console gnome-text-editor firefox noto-fonts openssh \
 	base-devel git meson ninja gobject-introspection sassc asciidoc bash-completion \
-	wayland-protocols xorg-xwayland sysprof evolution-data-server
+	wayland-protocols xorg-xwayland sysprof evolution-data-server glib2-devel python-docutils
 
 # build the mobile forks over the stock packages
 for p in mutter gnome-shell; do
