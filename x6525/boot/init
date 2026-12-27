@@ -1,0 +1,48 @@
+#!/bin/busybox sh
+/bin/busybox --install -s /bin
+export PATH=/bin
+mount -t devtmpfs dev /dev
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mount -t configfs cfg /sys/kernel/config
+mount -t pstore pstore /sys/fs/pstore
+
+for i in 1 2 3 4 5 6 7 8 9 10; do
+	part=$(grep -l '^PARTNAME=userdata$' /sys/class/block/*/uevent)
+	[ -n "$part" ] && break
+	sleep 1
+done
+if [ -n "$part" ]; then
+	part=${part%/uevent}
+	mkdir -p /newroot
+	# Read-only probe, so Android's userdata is never written.
+	if mount -t ext4 -o ro,noload /dev/${part##*/} /newroot; then
+		if [ -x /newroot/sbin/init ] || [ -L /newroot/sbin/init ]; then
+			umount /newroot
+			mount -t ext4 /dev/${part##*/} /newroot
+			mount --move /dev /newroot/dev
+			exec switch_root /newroot /sbin/init
+		fi
+		umount /newroot
+	fi
+fi
+
+g=/sys/kernel/config/usb_gadget/g1
+mkdir -p $g/strings/0x409 $g/configs/c.1 $g/functions/acm.0
+echo 0x1d6b > $g/idVendor
+echo 0x0104 > $g/idProduct
+echo Infinix > $g/strings/0x409/manufacturer
+echo "X6525 mainline" > $g/strings/0x409/product
+ln -s $g/functions/acm.0 $g/configs/c.1/
+sleep 2
+ls /sys/class/udc | head -1 > $g/UDC
+
+echo
+echo "=== X6525 mainline: $(uname -r) ==="
+echo "cpus: $(nproc)  udc: $(cat $g/UDC)"
+cat /proc/partitions | head -8
+
+while true; do
+	[ -e /dev/ttyGS0 ] && setsid sh -c 'exec sh -i </dev/ttyGS0 >/dev/ttyGS0 2>&1'
+	sleep 2
+done
