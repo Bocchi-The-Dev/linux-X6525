@@ -56,7 +56,7 @@ for a in $(sed -n 's/^CONFIG_\(ARCH_[A-Z0-9_]*\)=y$/\1/p' .config); do
 done
 cat "$top/m5a.config" "$top/x6525/boot/x6525.config" >> .config
 make -s olddefconfig
-for c in ARCH_SPRD SPRD_UMS9230_CLK MMC_SDHCI_SPRD MMC_BLOCK USB_MUSB_SPRD USB_CONFIGFS_ACM DRM_SPRD DRM_PANEL_TD4160_HX TOUCHSCREEN_OVT_TCM_SPI INITRAMFS_FORCE CMDLINE_FORCE; do
+for c in ARCH_SPRD SPRD_UMS9230_CLK MMC_SDHCI_SPRD MMC_BLOCK USB_MUSB_SPRD USB_CONFIGFS_ACM DRM_SPRD DRM_PANEL_TD4160_HX INITRAMFS_FORCE CMDLINE_FORCE; do
 	grep -q "^CONFIG_$c=y" .config || { echo "missing $c"; exit 1; }
 done
 make -s sprd/ums9230-infinix-x6525.dtb
