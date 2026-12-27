@@ -16,6 +16,12 @@ try_root() {
 	if [ -x /newroot/sbin/init ] || [ -L /newroot/sbin/init ]; then
 		umount /newroot
 		mount -t ext4 "$1" /newroot || return
+		# the M5A rootfs images expect a partition named linux
+		sed -i 's/^PARTLABEL=linux /LABEL=linux /' /newroot/etc/fstab 2>/dev/null
+		if [ -d /newroot/etc/NetworkManager/conf.d ]; then
+			printf '[connection]\nwifi.powersave=2\nwifi.cloned-mac-address=permanent\n\n[device]\nwifi.scan-rand-mac-address=no\n' >/newroot/etc/NetworkManager/conf.d/90-x6525-wifi.conf
+		fi
+		[ -d /newroot/usr/share/alsa/ucm2 ] && cp -r /ucm/. /newroot/usr/share/alsa/ucm2/
 		mount --move /dev /newroot/dev
 		exec switch_root /newroot /sbin/init
 	fi

@@ -14,7 +14,7 @@ fi
 cd "$top/linux-x6525"
 git reset -q --hard
 git clean -qfd
-for p in "$top"/x6525/patches/*.patch "$top"/patches/0100-*.patch; do git apply "$p"; done
+for p in "$top"/x6525/patches/*.patch "$top"/patches/010[01]-*.patch; do git apply "$p"; done
 
 # device tree swap and watchdog, as in build.sh
 cp "$top"/x6525/boot/x6525_handoff.c "$top"/x6525/boot/x6525_wdt.c arch/arm64/kernel/
@@ -33,6 +33,18 @@ for f in firmware-infinix-x6525-1.tar.gz firmware-infinix-x6525-wcn-3.tar.gz; do
 done
 tar xzf x6525/firmware-infinix-x6525-1.tar.gz -C x6525/firmware/postmarketos/sprd
 tar xzf x6525/firmware-infinix-x6525-wcn-3.tar.gz -C x6525/firmware
+
+# sound profiles: the M5A's, renamed for this card (same codec and speaker amp)
+u=x6525/ucm
+rm -rf $u
+mkdir -p $u/Unisoc/ums9230 $u/conf.d/infinix-x6525 $u/conf.d/ums9230-card
+cp -r "$top/ucm/Unisoc/ums9230/freeyond-m5a" $u/Unisoc/ums9230/infinix-x6525
+mv $u/Unisoc/ums9230/infinix-x6525/freeyond-m5a.conf $u/Unisoc/ums9230/infinix-x6525/infinix-x6525.conf
+for d in infinix-x6525 ums9230-card; do
+	cp "$top/ucm/conf.d/ums9230-card/freeyond-m5a.conf" $u/conf.d/$d/infinix-x6525.conf
+done
+find $u -type f -exec sed -i 's/freeyond-m5a/infinix-x6525/g; s/FreeYond M5A/Infinix Smart 8/g' {} +
+(cd x6525 && find ucm -type d | sed 's|.*|dir /& 755 0 0|'; find ucm -type f | sed 's|.*|file /& x6525/& 644 0 0|') >>initramfs.list
 
 if [ "$(uname -m)" = aarch64 ]; then
 	cp /bin/busybox x6525/busybox
@@ -56,7 +68,7 @@ for a in $(sed -n 's/^CONFIG_\(ARCH_[A-Z0-9_]*\)=y$/\1/p' .config); do
 done
 cat "$top/m5a.config" "$top/x6525/boot/x6525.config" >> .config
 make -s olddefconfig
-for c in ARCH_SPRD SPRD_UMS9230_CLK MMC_SDHCI_SPRD MMC_BLOCK USB_MUSB_SPRD USB_CONFIGFS_ACM DRM_SPRD DRM_PANEL_TD4160_HX TOUCHSCREEN_OVT_TCM_SPI INITRAMFS_FORCE CMDLINE_FORCE; do
+for c in ARCH_SPRD SPRD_UMS9230_CLK MMC_SDHCI_SPRD MMC_BLOCK USB_MUSB_SPRD USB_CONFIGFS_ACM DRM_SPRD DRM_PANEL_TD4160_HX TOUCHSCREEN_OVT_TCM_SPI SND_SOC_GTM601 SND_SOC_SPRD_UMS9230 SPRD_AGDSP ARM_SPRD_CPUFREQ_V2 FUEL_GAUGE_SC27XX POWER_RESET_SC27XX DRM_PANFROST INITRAMFS_FORCE CMDLINE_FORCE; do
 	grep -q "^CONFIG_$c=y" .config || { echo "missing $c"; exit 1; }
 done
 make -s sprd/ums9230-infinix-x6525.dtb
