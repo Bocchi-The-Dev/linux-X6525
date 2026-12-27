@@ -60,16 +60,6 @@
 	gpu_opp_table: opp-table {
 		compatible = "operating-points-v2";
 
-		opp-384000000 {
-			opp-hz = /bits/ 64 <384000000>;
-			opp-microvolt = <700000>;
-		};
-
-		opp-512000000 {
-			opp-hz = /bits/ 64 <512000000>;
-			opp-microvolt = <750000>;
-		};
-
 		opp-650000000 {
 			opp-hz = /bits/ 64 <650000000>;
 			opp-microvolt = <800000>;
@@ -80,6 +70,23 @@
 		compatible = "simple-audio-amplifier";
 		sound-name-prefix = "Speaker Amp";
 		enable-gpios = <&ap_gpio 156 GPIO_ACTIVE_HIGH>;
+	};
+
+	bat: battery {
+		compatible = "simple-battery";
+		charge-full-design-microamp-hours = <5000000>;
+		constant-charge-voltage-max-microvolt = <4432000>;
+		voltage-min-design-microvolt = <3450000>;
+		factory-internal-resistance-micro-ohms = <100000>;
+		ocv-capacity-celsius = <25>;
+		ocv-capacity-table-0 =
+			<4370000 100>, <4331000 95>, <4275000 90>,
+			<4218000 85>, <4162000 80>, <4109000 75>,
+			<4063000 70>, <3999000 65>, <3961000 60>,
+			<3907000 55>, <3862000 50>, <3836000 45>,
+			<3814000 40>, <3797000 35>, <3781000 30>,
+			<3765000 25>, <3726000 20>, <3699000 15>,
+			<3670000 10>, <3579000 5>, <3400000 0>;
 	};
 
 	gpio-keys {
@@ -240,5 +247,11 @@
 
 &cpufreq {
 	sprd,soc-version = /bits/ 64 <0x36303654>;
+	status = "okay";
+};
+
+&sc2730_fgu {
+	monitored-battery = <&bat>;
+	sprd,calib-resistance-micro-ohms = <4750>;
 	status = "okay";
 };
