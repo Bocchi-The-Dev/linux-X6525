@@ -11,32 +11,60 @@ void __init x6525_handoff(void *lk, int capacity);
 
 static u8 x6525_work[SZ_128K] __initdata __aligned(8);
 
+static void __init x6525_reserve(void *fdt, u64 start, u64 end)
+{
+	int parent = fdt_path_offset(fdt, "/reserved-memory");
+	fdt64_t reg[2];
+	char name[32];
+	int node;
+
+	if (parent < 0 || start >= end)
+		return;
+	snprintf(name, sizeof(name), "lk@%llx", start);
+	node = fdt_add_subnode(fdt, parent, name);
+	if (node < 0)
+		return;
+	reg[0] = cpu_to_fdt64(start);
+	reg[1] = cpu_to_fdt64(end - start);
+	fdt_setprop(fdt, node, "reg", reg, sizeof(reg));
+	node = fdt_subnode_offset(fdt, fdt_path_offset(fdt, "/reserved-memory"), name);
+	fdt_setprop_empty(fdt, node, "no-map");
+}
+
 static void __init x6525_copy_reserved(const void *lk, void *fdt)
 {
 	int parent = fdt_path_offset(lk, "/reserved-memory");
-	int node, len, i, dst, sub;
+	u64 start, end, pool = 0, pool_end = 0;
 	const fdt32_t *reg;
-	char name[32];
+	int node, len, i;
 
 	if (parent < 0)
 		return;
+
+	/*
+	 * The Wi-Fi bounce buffer must stay mapped, but it sits inside a
+	 * region that LK reserves. Cut it out of LK's reservation.
+	 */
+	node = fdt_node_offset_by_compatible(fdt, -1, "restricted-dma-pool");
+	reg = node < 0 ? NULL : fdt_getprop(fdt, node, "reg", &len);
+	if (reg && len >= 16) {
+		pool = (u64)fdt32_to_cpu(reg[0]) << 32 | fdt32_to_cpu(reg[1]);
+		pool_end = pool + ((u64)fdt32_to_cpu(reg[2]) << 32 | fdt32_to_cpu(reg[3]));
+	}
 
 	fdt_for_each_subnode(node, lk, parent) {
 		reg = fdt_getprop(lk, node, "reg", &len);
 		if (!reg || fdt_getprop(lk, node, "reusable", NULL))
 			continue;
 		for (i = 0; i + 4 <= len / 4; i += 4) {
-			dst = fdt_path_offset(fdt, "/reserved-memory");
-			if (dst < 0)
-				return;
-			snprintf(name, sizeof(name), "lk@%x%08x",
-				 fdt32_to_cpu(reg[i]), fdt32_to_cpu(reg[i + 1]));
-			sub = fdt_add_subnode(fdt, dst, name);
-			if (sub < 0)
-				continue;
-			fdt_setprop(fdt, sub, "reg", &reg[i], 16);
-			sub = fdt_subnode_offset(fdt, fdt_path_offset(fdt, "/reserved-memory"), name);
-			fdt_setprop_empty(fdt, sub, "no-map");
+			start = (u64)fdt32_to_cpu(reg[i]) << 32 | fdt32_to_cpu(reg[i + 1]);
+			end = start + ((u64)fdt32_to_cpu(reg[i + 2]) << 32 | fdt32_to_cpu(reg[i + 3]));
+			if (start < pool_end && pool < end) {
+				x6525_reserve(fdt, start, pool);
+				x6525_reserve(fdt, pool_end, end);
+			} else {
+				x6525_reserve(fdt, start, end);
+			}
 		}
 	}
 }
